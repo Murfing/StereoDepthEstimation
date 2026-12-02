@@ -9,7 +9,11 @@ generalization is lost on Middlebury, test four ways to reduce that loss (BatchN
 LoRA), compare with classical stereo (OpenCV BM / SGBM), and run the model on the stereo samples given during the viva,
 including metric depth (`Z = f·B / d`).
 
+TPA 15: *DL-based depth estimation of landmarks/salient points and 3D scene reconstruction from an arbitrary pair of
+stereo views.*
+
 - Report: [`report/`](report/) (LaTeX; changes after the review are in red) · Slides: see [`docs/presentation.md`](docs/presentation.md)
+- Public Kaggle notebooks, dataset and models: links in Step 5 and Section 3
 - Lab notes with every experiment, metric and caveat: [`docs/my_notes.md`](docs/my_notes.md)
 
 ---
@@ -65,8 +69,9 @@ The Colab notebooks download Middlebury and KITTI automatically; for local use, 
 
 | Model | Where to get it | Save as |
 |---|---|---|
-| Zero-shot FoundationStereo (NVIDIA, ViT-L `23-51-11`) | [official release](https://github.com/NVlabs/FoundationStereo#model-weights) (Google Drive folder `23-51-11`: `model_best_bp2.pth` + `cfg.yaml`) | `inference/models/zero_shot_foundationstereo.pth` and `inference/models/cfg.yaml` |
-| Our fine-tuned models (E0_B, E1, E2, E3a, E3b) and LoRA adapters | from the authors on request (1.5 GB per checkpoint, 3–8 MB per adapter) | file names in `inference/models.json` |
+| Zero-shot FoundationStereo (NVIDIA, ViT-L `23-51-11`) | [official release](https://github.com/NVlabs/FoundationStereo#model-weights) (Google Drive folder `23-51-11`: `model_best_bp2.pth` + `cfg.yaml`), or our unchanged re-upload on Kaggle: [murf08/foundationstereo-zero-shot](https://www.kaggle.com/models/murf08/foundationstereo-zero-shot) | `inference/models/zero_shot_foundationstereo.pth` and `inference/models/cfg.yaml` |
+| E1 (our KITTI fine-tune, BatchNorm locked) | Kaggle: [murf08/foundationstereo-kitti-e1-bn-locked](https://www.kaggle.com/models/murf08/foundationstereo-kitti-e1-bn-locked) | `inference/models/E1_bn_locked.pth` |
+| Our other fine-tuned models (E0_B, E2, E3a, E3b) and LoRA adapters | from the authors on request (1.5 GB per checkpoint, 3–8 MB per adapter) | file names in `inference/models.json` |
 
 Checkpoints are not stored in git.
 
@@ -107,6 +112,14 @@ python inference/classical_baseline.py --datasets middlebury,kitti --methods sgb
 Outputs: `inference/outputs/classical_baseline/`.
 
 ### Step 5: viva samples and metric depth (Kaggle, GPU)
+**Quickest way (public notebooks, inputs already attached):** open
+[FoundationStereo Metric Depth Test1 Test2](https://www.kaggle.com/code/murf08/foundationstereo-metric-depth-test1-test2)
+or [FoundationStereo Inference Zero-Shot vs E1](https://www.kaggle.com/code/murf08/foundationstereo-inference-zero-shot-vs-e1)
+→ *Copy & Edit* → *Settings → Accelerator: GPU T4* → *Run all*. The dataset
+([murf08/foundationstereo-test-pairs](https://www.kaggle.com/datasets/murf08/foundationstereo-test-pairs): viva samples +
+code) and the models are public and attached.
+
+**From scratch (your own Kaggle copies):**
 1. On [kaggle.com](https://www.kaggle.com) create a **Dataset** containing `images_test/` (rename the folder to
    `originals/`, so the files are `originals/test1/...`, `originals/test2/0L.png`, ...) and the folder `FoundationStereo/`
    of this repository (the notebook looks for `core/foundation_stereo.py`).

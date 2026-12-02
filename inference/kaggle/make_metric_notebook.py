@@ -273,7 +273,7 @@ nb = {"nbformat": 4, "nbformat_minor": 5,
 meta = {
     "id": "murf08/foundationstereo-metric-depth-test1-test2",
     "title": "FoundationStereo Metric Depth Test1 Test2",
-    "code_file": NB_NAME, "language": "python", "kernel_type": "notebook", "is_private": True,
+    "code_file": NB_NAME, "language": "python", "kernel_type": "notebook", "is_private": False,
     "enable_gpu": True, "enable_tpu": False, "enable_internet": True, "keywords": ["gpu"],
     "dataset_sources": ["murf08/foundationstereo-test-pairs"], "kernel_sources": [], "competition_sources": [],
     "model_sources": ["murf08/foundationstereo-zero-shot/PyTorch/default/1"],
