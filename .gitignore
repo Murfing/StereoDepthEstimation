@@ -43,3 +43,6 @@ report/*.zip
 inference/test_images/test2_metric/
 inference/test_images/test2_metric_crop/
 outputs/**/*.zip
+
+# final submission bundle (uploaded to Google Drive, not part of the repo)
+TPA15_Submission/

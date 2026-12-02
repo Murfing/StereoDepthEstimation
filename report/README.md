@@ -10,4 +10,8 @@
 **Compile:** upload `CV_TPA_report_overleaf.zip` (local only) or this folder to [Overleaf](https://www.overleaf.com) and
 compile with pdfLaTeX, or locally with `pdflatex CV_TPA_report.tex` (run twice for references).
 
-Before submitting: replace the `\TPAID` placeholder at the top of the `.tex` file with your TPA ID.
+Or on Kaggle without any local LaTeX: `kaggle kernels push -p report/kaggle_build` (clones this repo, installs TeX Live,
+runs pdflatex twice; the PDF is in the kernel output).
+
+TPA ID (TPA 15) and topic are set at the top of the `.tex` file (`\TPAID`, `\TPATOPIC`). Changes made after the review
+are typeset in red (`\upd{...}`).
