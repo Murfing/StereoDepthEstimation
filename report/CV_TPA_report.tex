@@ -25,7 +25,7 @@
 
 \begin{document}
 
-\title{\TPAID: \TPATOPIC\\[6pt]
+\title{\linespread{1.1}\selectfont \TPAID: \TPATOPIC\\[6pt]
 \Large FoundationStereo: Zero-Shot Reproduction, KITTI Fine-Tuning and Parameter-Efficient Adaptation}
 
 \author{Archit~Shukla,~\IEEEmembership{CH23B072,}
@@ -406,6 +406,7 @@ after our first, uncalibrated rectification at half resolution (relative dispari
 Fig.~\ref{fig:viva_metric}.}
 \label{fig:viva}
 \end{figure}
+\color{red}% floats reset the colour of the following text
 
 \emph{Metric depth (review feedback).} For test1 and test2 the evaluators also gave the focal length $f$, the baseline $B$
 and the measured depth $Z$ of the main object; our first estimates did not match these depths. Table~\ref{tab:viva}
@@ -445,6 +446,7 @@ Median $|$model $-$ reference$|$ & 0.02 & 0.11\\ \hline
 Depth from the model, $fB/\hat d$ & 1389 & 739 (first run: $\approx$2995)\\ \hline
 \end{tabular}
 \end{table}
+\color{red}%
 
 \begin{figure}[!t]
 \centering
