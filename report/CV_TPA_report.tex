@@ -1,0 +1,619 @@
+%% CS 6350 Term Project Assignment report, built on the provided IEEEtran template (bare_jrnl.tex V1.3, M. Shell).
+%% Compile with pdflatex (e.g. on Overleaf): upload this folder (CV_TPA_report.tex, IEEEtran.cls, figures/).
+\documentclass[journal]{IEEEtran}
+\onecolumn
+\linespread{2}
+
+\usepackage[pdftex]{graphicx}
+\graphicspath{{figures/}}
+\DeclareGraphicsExtensions{.pdf,.jpg,.png}
+\usepackage[cmex10]{amsmath}
+\usepackage{amssymb}
+\usepackage{array}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+% changes made after the review / viva are typeset in red
+\newcommand{\upd}[1]{{\color{red}#1}}
+
+% ---- fill in before submission ----
+\newcommand{\TPAID}{TPA ID}
+\newcommand{\GITHUB}{\upd{\url{https://github.com/Murfing/StereoDepthEstimation}}}
+
+\hyphenation{Foundation-Stereo Depth-Anything Middle-bury}
+
+\begin{document}
+
+\title{FoundationStereo: Zero-Shot Reproduction, KITTI Fine-Tuning and Parameter-Efficient Adaptation (\TPAID)}
+
+\author{Archit~Shukla,~\IEEEmembership{CH23B072,}
+        and Akshit~Singh,~\IEEEmembership{CH23B071}%
+}
+
+\markboth{CS 6350 Term Project Assignment Report}%
+{Shukla \MakeLowercase{and} Singh: FoundationStereo reproduction and KITTI fine-tuning}
+
+\maketitle
+
+\begin{abstract}
+FoundationStereo is a stereo-matching foundation model that predicts dense disparity zero-shot, i.e.\ without being
+trained on the target dataset. We (i) reproduce its zero-shot accuracy with the released ViT-L checkpoint, obtaining a
+Middlebury BP-2 of 1.10\,\% (paper: 1.1\,\%) and a KITTI-2015 D1 of 2.86\,\% (paper: 2.8\,\%); (ii) compare it with the
+classical OpenCV block matching and semi-global matching (SGBM) algorithms on the same data, which are 6--21$\times$ worse;
+(iii) fine-tune it on KITTI under two protocols, which lowers the KITTI D1 error by 35--40\,\% but doubles the Middlebury
+error; and (iv) test four ways to adapt with a lighter touch: BatchNorm locking, refinement-only training and two LoRA
+variants. LoRA trains only 1.86\,M of 39.2\,M parameters (4.7\,\%) and reaches 1.57\,\% KITTI D1 against 1.50\,\% for full
+fine-tuning on the same data, but no method prevents the roughly two-fold loss of zero-shot accuracy on Middlebury.
+\upd{(v) On the four stereo samples given to us during the viva, the zero-shot model matches exactly measurable image
+shifts to within 0.1\,px; for the checkerboard sample, a metric-preserving preparation (row-only alignment and a known
+horizontal shift) replaces our earlier uncalibrated rectification and changes the estimated depth from
+$\approx$2995\,mm to 739\,mm.}
+All code, notebooks and results are available at \GITHUB.
+\upd{\emph{Changes made after the review are shown in red.}} AI tools used: \emph{Claude Code} (Anthropic,
+\url{https://claude.com/claude-code}) for code, analysis, slide and documentation support, and \emph{Claude}
+(Anthropic, \url{https://claude.ai}) for the presentation slides.
+\end{abstract}
+
+\IEEEpeerreviewmaketitle
+
+% =====================================================================================================================
+\section{Introduction}
+\IEEEPARstart{S}{tereo} matching estimates, for every pixel of a rectified left image, the horizontal shift (the
+\emph{disparity} $d$) of the same scene point in the right image. With focal length $f$ and camera baseline $B$, depth
+follows as $Z = fB/d$, so stereo matching is a core step for 3-D perception in robotics and driving. Deep stereo networks
+such as RAFT-Stereo~\cite{raftstereo} and IGEV~\cite{igev} achieve excellent results on benchmarks, but typically only after
+\emph{per-domain fine-tuning} on the benchmark's own training data; applied to a new domain they degrade substantially.
+
+\subsection{The paper: FoundationStereo}
+FoundationStereo~\cite{fs} (Wen \emph{et al.}, NVIDIA, CVPR 2025) aims at a stereo model that generalizes zero-shot. It
+combines (a) a 1-million-pair photorealistic synthetic training set (FoundationStereo Dataset, FSD) built with an automatic
+self-curation loop, (b) a side-tuning adapter that injects the monocular prior of the frozen DepthAnything~V2~\cite{dav2}
+vision transformer into the stereo features, and (c) an attentive hybrid cost filtering module with long-range context
+along the disparity axis. The paper reports zero-shot errors of 1.1\,\% (Middlebury BP-2), 0.5\,\% (ETH3D BP-1), 2.3\,\%
+(KITTI-2012 D1) and 2.8\,\% (KITTI-2015 D1), better than prior methods trained on more data.
+
+\subsection{Objectives of this term project}
+\begin{enumerate}
+\item \emph{Reproduce} the zero-shot Middlebury and KITTI results with the official checkpoint and evaluation protocol.
+\item \emph{Reference point:} evaluate classical stereo (OpenCV BM and SGBM~\cite{sgm}) with exactly the same metrics.
+\item \emph{Adapt} the model to a target domain (KITTI driving scenes~\cite{kitti2012,kitti2015}) under two data protocols and measure how much
+      zero-shot generalization is lost on a different domain (Middlebury~\cite{middlebury}).
+\item \emph{Reduce the loss} with lighter adaptation: BatchNorm locking (E1), refinement-only training (E2) and low-rank
+      adaptation, LoRA~\cite{lora} (E3a, E3b).
+\item \upd{\emph{Test on the viva samples:} run the models on the four stereo pairs given during the viva and recover
+      metric depth $Z=fB/d$ for the two pairs that came with focal length, baseline and measured depth.}
+\end{enumerate}
+Section~\ref{sec:algo} describes the model, the metrics, our pipeline and implementation; Section~\ref{sec:output}
+reports the results and our observations; Section~\ref{sec:conclusion} concludes.
+
+% =====================================================================================================================
+\section{Algorithmic Description}\label{sec:algo}
+
+\subsection{FoundationStereo Dataset (FSD) and self-curation}
+FSD~\cite{fs} contains 1\,M stereo pairs at $1280\times720$ rendered with RTX path tracing in NVIDIA Omniverse from more
+than 5\,000 3-D assets and 12 large scene models (Fig.~\ref{fig:fsd}). Baseline, focal length, viewpoint, lighting and
+object layout are randomized; scenes are either \emph{realistic} (navigation, driving, manipulation layouts with physically
+settled objects) or \emph{chaotic} (flying objects with random textures). Randomization also produces ambiguous pairs
+(repetitive texture, mirror-like reflections, flat colour). They are removed by \emph{iterative self-curation}: a model
+trained on FSD is evaluated on FSD, pairs with BP-2 $>60\,\%$ are discarded and re-rendered, and the loop is run twice
+(Middlebury BP-2 1.15\,\% with vs.\ 1.27\,\% without curation, same data size). FSD was built by NVIDIA; we use the released
+model trained on it.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.72\textwidth]{paper_fig4_fsd_samples}
+\caption{FSD samples: structured indoor/outdoor scenes (top) and randomized flying-object scenes (bottom).
+Reproduced from~\cite{fs}, Fig.~4.}
+\label{fig:fsd}
+\end{figure}
+
+\subsection{Network architecture}
+Fig.~\ref{fig:arch} shows the architecture. Given rectified images $I_l, I_r \in \mathbb{R}^{H\times W\times3}$:
+
+\subsubsection{Side-Tuning Adapter (STA)} a frozen DepthAnything~V2 ViT-L~\cite{dav2} (built on DINOv2~\cite{dinov2}) and a trainable EdgeNeXt-S
+CNN~\cite{edgenext} extract features; the ViT features are down-sampled and concatenated with the CNN features at 1/4
+resolution, giving $f_l, f_r$. A separate context network produces features $f_c$ from the left image.
+
+\subsubsection{Hybrid cost volume} for every disparity hypothesis $d$ the left and right features are compared by
+group-wise correlation~\cite{gwcnet} and concatenation:
+\begin{equation}
+V_{\mathrm{gwc}}(g,d,h,w)=\big\langle \hat f^{(4)}_{l,g}(h,w),\,\hat f^{(4)}_{r,g}(h,w-d)\big\rangle,\qquad
+V_C=\big[V_{\mathrm{gwc}},\;\mathrm{Conv}(f_l)\,\|\,\mathrm{Conv}(f_r)(\cdot,w-d)\big],
+\end{equation}
+where $\hat f$ denotes L2-normalized features and $g=1\dots8$ indexes feature groups.
+
+\subsubsection{Attentive Hybrid Cost Filtering (AHCF)} a 3-D hourglass built from \emph{axial-planar convolutions}
+(a spatial $3{\times}3{\times}1$ kernel followed by a disparity $1{\times}1{\times}17$ kernel) is combined with a
+\emph{disparity transformer} (four transformer blocks attending along the disparity axis of a 4$\times$ down-sampled
+volume). An initial disparity is obtained by soft-argmin~\cite{gcnet}:
+$d_0=\sum_{d} d\cdot\mathrm{softmax}(V'_C)(d)$ at 1/4 resolution.
+
+\subsubsection{Iterative refinement} a three-level ConvGRU~\cite{raftstereo} repeatedly looks up the filtered volume and a
+correlation volume at the current estimate, combines them with $f_c$ and predicts a correction,
+$d_{k+1}=d_k+\Delta(h_k)$; a learned convex up-sampler returns full resolution. Training uses 22 iterations, testing 32.
+
+\subsubsection{Loss}
+\begin{equation}
+\mathcal{L}=\big|d_0-d\big|_{\mathrm{smooth}}+\sum_{k=1}^{K}\gamma^{K-k}\,\big|d_k-d\big|_1,\qquad \gamma=0.9 .
+\end{equation}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{paper_fig2_architecture}
+\caption{FoundationStereo architecture: STA feature extraction with frozen DepthAnything~V2, hybrid cost volume, AHCF
+(axial-planar convolution hourglass + disparity transformer) and ConvGRU refinement. Reproduced from~\cite{fs}, Fig.~2.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Classical baselines: BM and SGBM}
+\emph{Block matching} (BM) compares a $15{\times}15$ window of the left image with windows along the same row of the right
+image and takes the best shift per pixel. \emph{Semi-global block matching} (SGBM~\cite{sgm}) computes a window cost
+$C(\mathbf p,d)$ (Birchfield--Tomasi dissimilarity~\cite{bt} on gradient-filtered images, $5{\times}5$ windows) and
+aggregates it along several image directions $\mathbf r$ with a smoothness prior:
+\begin{equation}
+L_{\mathbf r}(\mathbf p,d)=C(\mathbf p,d)+\min\!\Big(L_{\mathbf r}(\mathbf p-\mathbf r,d),\,
+L_{\mathbf r}(\mathbf p-\mathbf r,d\pm1)+P_1,\,\min_k L_{\mathbf r}(\mathbf p-\mathbf r,k)+P_2\Big)
+-\min_k L_{\mathbf r}(\mathbf p-\mathbf r,k),
+\end{equation}
+and picks $d^*(\mathbf p)=\arg\min_d\sum_{\mathbf r}L_{\mathbf r}(\mathbf p,d)$ with sub-pixel parabola fitting. Pixels
+failing the uniqueness, left--right consistency or speckle checks are left without a value.
+
+\subsection{Evaluation metrics}
+With $e_i=|\hat d_i-d_i|$ over the $N$ valid ground-truth pixels:
+\begin{equation}
+\mathrm{EPE}=\frac1N\sum_i e_i,\qquad
+\mathrm{BP}\text{-}X=\frac{100}{N}\sum_i \mathbb{1}[e_i>X],\qquad
+\mathrm{D1}=\frac{100}{N}\sum_i \mathbb{1}\big[e_i>3\ \wedge\ e_i/d_i>0.05\big].
+\end{equation}
+Middlebury is scored with BP-2 on non-occluded pixels (\texttt{mask0nocc}$=255$) at half resolution, as in the paper;
+KITTI with D1 on all labelled pixels (\texttt{disp\_occ}, "D1-all") and on non-occluded ones (\texttt{disp\_noc}). We report
+pixel-weighted aggregates (all pixels of all images pooled) and, where useful, the mean over scenes/images.
+
+\subsection{Overall pipeline}
+Fig.~\ref{fig:pipeline} summarizes the project pipeline. All learned models start from the same released checkpoint and
+are scored on the same 160 KITTI-2015 test images and the same 15 Middlebury scenes, so every number in
+Section~\ref{sec:output} is directly comparable.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{pipeline}
+\caption{Project pipeline: data and splits, zero-shot evaluation, KITTI fine-tuning experiments (E0--E3b), classical
+baselines, and a common evaluation on KITTI-2015 (test) and Middlebury.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Implementation details}
+\subsubsection{Environment and code} Training and GPU evaluation ran on Google Colab~\cite{colab} GPUs (PyTorch with CUDA,
+mixed precision). We use the official FoundationStereo code~\cite{fsgit} (commit \texttt{6e88068}) with one local change
+(DINOv2 is loaded from the bundled source instead of \texttt{torch.hub}); the code is packed into
+\texttt{foundationstereo\_source\_bundle.zip} and uploaded next to each notebook. The checkpoint
+\texttt{23-51-11/model\_best\_bp2.pth} (ViT-L) and its \texttt{cfg.yaml} are downloaded from a Hugging Face
+mirror~\cite{hfmirror} of the official release. Datasets are downloaded inside the notebooks from the official
+servers~\cite{mbdata,kittidata}. Our repository~\cite{ourgit} contains three notebooks
+(\texttt{experiments/01\_middlebury\_zero\_shot}, \texttt{02\_kitti\_finetuning\_E0}, \texttt{03\_retention\_E1\_E3}), the
+local inference tool \texttt{inference/infer.py}, the classical baseline \texttt{inference/classical\_baseline.py}, all
+result files and the lab notes.
+
+\subsubsection{Zero-shot evaluation} Middlebury Eval3 trainingH (15 scenes, half resolution) and KITTI-2015; images are
+padded to a multiple of 32, 32 GRU iterations, mixed precision, scale 1.0; metrics as above.
+
+\subsubsection{Data protocols} Splits are deterministic (\texttt{numpy.random.default\_rng(2025)}, first permutation over
+KITTI-2015, second over KITTI-2012) and verified against the E0 log in every notebook (Table~\ref{tab:protocols}).
+Protocol~A selects the checkpoint with a few labels of the target domain (KITTI-2015); Protocol~B never sees KITTI-2015
+before testing.
+
+\begin{table}[!t]
+\renewcommand{\arraystretch}{1.2}
+\caption{KITTI data protocols (number of image pairs).}
+\label{tab:protocols}
+\centering
+\begin{tabular}{|l|l|l|l|}
+\hline
+ & Train & Validation (checkpoint selection) & Test\\ \hline
+Protocol A & KITTI-2012, 194 & KITTI-2015, 40 & KITTI-2015, other 160\\ \hline
+Protocol B & KITTI-2012, 155 & KITTI-2012, 39 & KITTI-2015, all 200\\ \hline
+\end{tabular}
+\end{table}
+
+\subsubsection{Fine-tuning recipe (all runs)} AdamW (weight decay $10^{-5}$), learning rate $10^{-5}$ ($10^{-4}$ for LoRA),
+batch size 1, random $256{\times}512$ crops, the sequence loss of Eq.~(2) with 12 GRU iterations, gradient clipping at 1.0,
+automatic mixed precision, validation D1-noc every 50 steps, ReduceLROnPlateau ($\times0.5$, patience 2), early stopping
+after 3 validations without improvement (maximum 5\,000 steps), best weights restored, seed 2025 and an identical crop
+sequence in every run. DepthAnything~V2 is frozen in every run, as recommended by the paper (unfreezing it doubles the
+error in its ablation).
+
+\subsubsection{Experiments}
+\begin{itemize}
+\item \textbf{E0, full fine-tuning} (Protocols A and B): all modules except DepthAnything are trained (39.2\,M parameters);
+      BatchNorm statistics update.
+\item \textbf{E1, BatchNorm locked}: as E0, but all BatchNorm~\cite{bn} layers are kept in evaluation mode, so their running mean and
+      variance stay at the pretrained values (with batch size 1 they would otherwise drift towards KITTI statistics).
+\item \textbf{E2, refinement only}: only the GRU update block and up-sampler (\texttt{update\_block}, \texttt{spx\_2\_gru},
+      \texttt{spx\_gru}, \texttt{stem\_2}; 16.4\,M parameters) are trained; features and cost filtering stay fixed.
+\item \textbf{E3a / E3b, LoRA}~\cite{lora}: every plain \texttt{Conv2d}/\texttt{Conv3d}/\texttt{Linear} layer outside
+      DepthAnything (E3a, 217 layers, 1.86\,M parameters) or only those of the GRU and up-sampler (E3b, 40 layers, 0.67\,M)
+      is wrapped as
+      \begin{equation}
+      y = Wx + \tfrac{\alpha}{r}\,B(Ax),\qquad r=8,\ \alpha=16,
+      \end{equation}
+      with $W$ frozen, $A$ a convolution with the original kernel size into $r$ channels and $B$ a $1{\times}1$ convolution
+      initialized to zero, so training starts exactly at the zero-shot model. After training $W\leftarrow W+\frac{\alpha}{r}BA$
+      is merged, giving a normal checkpoint with no inference overhead (a unit test checks merged and unmerged outputs agree).
+\end{itemize}
+Each run is evaluated on the KITTI validation and test sets and on all 15 Middlebury scenes; per-image and per-scene rows
+are stored for paired bootstrap tests (10\,000 resamples).
+
+\subsubsection{Classical baselines} OpenCV~4.11~\cite{opencv}, settings fixed in advance (not tuned on test data):
+SGBM with block size 5, $P_1=8\cdot3\cdot5^2$, $P_2=32\cdot3\cdot5^2$, uniqueness ratio 10, speckle window 100 / range 2,
+left--right tolerance 1, 5-direction mode; BM on grayscale with block size 15. The disparity range is each Middlebury
+scene's official \texttt{ndisp} (rounded up to a multiple of 16) and 256 for KITTI. Unmatched pixels are filled with the
+KITTI development-kit background interpolation, so every pixel is scored as for FoundationStereo; the fraction matched
+(``density'') is reported separately. The script reuses the notebooks' split, metric code and aggregation.
+
+\subsubsection{Local inference} \texttt{inference/infer.py} runs any model (zero-shot, fine-tuned, or zero-shot + LoRA
+adapter) on image pairs or folders, saves disparity, depth (if calibrated) and colour visualizations, and computes the
+metrics when ground truth is given; it falls back to FP32 on GPUs where FP16 produces NaNs. For hand-held phone photos,
+\texttt{check\_rectification.py} measures the vertical offset of SIFT matches and \texttt{rectify\_pair.py} rectifies the
+pair (essential matrix with estimated focal length, \texttt{cv2.stereoRectify}).
+
+{\color{red}
+\subsubsection{Inference on the viva samples (Kaggle)} The four pairs given during the viva (\texttt{images\_test/test1}--\texttt{test4})
+were run on a Kaggle~\cite{kaggle} T4 GPU (\texttt{inference/kaggle/}). Pairs that are not row-aligned are prepared without destroying
+metric disparity (\texttt{inference/kaggle/make\_metric\_notebook.py}, same steps in \texttt{inference/prepare\_metric\_pair.py}):
+(1) SIFT matches with RANSAC give the vertical offset $\Delta y=y_l-y_r$, fitted as a plane $\Delta y=a x_r+b y_r+c$
+(two rounds of outlier rejection at 2\,px); only the \emph{rows} of the right image are remapped, its columns are unchanged;
+(2) if the disparities exceed the network's 416\,px search range, the first $K$ columns of the left image and the last $K$
+columns of the right image are removed, so the network sees $d-K$ and the true disparity is $\hat d + K$;
+(3) the same rows are cropped from both images to fit GPU memory. Disparity at full resolution is converted to depth with
+$Z=fB/\hat d$. As a reference that does not depend on the given calibration, we use points whose shift can be measured
+exactly in both images: the $6{\times}7$ inner chessboard corners (\texttt{cv2.findChessboardCornersSB}) for test2 and SIFT
+matches on the object for test1.
+}
+
+% =====================================================================================================================
+\section{Output}\label{sec:output}
+
+\subsection{Zero-shot reproduction}
+Table~\ref{tab:repro} compares our zero-shot numbers with the paper; Fig.~\ref{fig:zs} shows an example output.
+
+\begin{table}[!t]
+\renewcommand{\arraystretch}{1.2}
+\caption{Zero-shot reproduction with the released checkpoint (errors in \%, lower is better).}
+\label{tab:repro}
+\centering
+\begin{tabular}{|l|c|c|c|}
+\hline
+ & Middlebury BP-2 (pixel-weighted / scene mean) & Middlebury EPE (px) & KITTI-2015 D1-all\\ \hline
+Paper~\cite{fs} & 1.1 & -- & 2.8\\ \hline
+Ours & \textbf{1.0987} / 1.1475 & 0.3634 & \textbf{2.8561} (160 test) / 2.8307 (all 200)\\ \hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.85\textwidth]{zero_shot_adirondack}
+\caption{Our zero-shot output on Middlebury Adirondack (left image and predicted disparity; warm = near).}
+\label{fig:zs}
+\end{figure}
+
+\subsection{Classical baselines}
+\begin{table}[!t]
+\renewcommand{\arraystretch}{1.2}
+\caption{Classical stereo vs.\ FoundationStereo on the same test sets (errors in \%; KITTI-2015 = Protocol~A test, 160 images).}
+\label{tab:classical}
+\centering
+\begin{tabular}{|l|c|c|c|c|c|}
+\hline
+Method & MB BP-2 & MB EPE (px) & KITTI D1-all & KITTI D1-noc & Pixels matched (MB / KITTI)\\ \hline
+BM (OpenCV) & 29.03 & 8.62 & 23.19 & 22.16 & 33--68\,\% / --\\ \hline
+SGBM (OpenCV) & 23.56 & 5.64 & 18.05 & 17.08 & 54--83\,\% / 56--72\,\%\\ \hline
+FoundationStereo zero-shot & \textbf{1.10} & \textbf{0.36} & \textbf{2.86} & \textbf{2.75} & 100\,\%\\ \hline
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:classical} and Fig.~\ref{fig:sgbm}: SGBM is about 21$\times$ worse than FoundationStereo on Middlebury and
+6$\times$ on KITTI; BM is worse still. On the pixels it does match, SGBM is accurate (median error $\approx0.3$\,px,
+$\approx5\,\%$ D1 on KITTI); most of its error comes from the 17--46\,\% of pixels it cannot match (textureless surfaces,
+occlusions, and the left border where no correspondence exists).
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.85\textwidth]{sgbm_vs_foundationstereo_adirondack}
+\caption{Middlebury Adirondack. Top: ground truth, SGBM, FoundationStereo. Bottom: left image, bad pixels
+(error $>2$\,px, red) of SGBM and of FoundationStereo (laptop run at half input scale, BP-2 1.34\,\%).}
+\label{fig:sgbm}
+\end{figure}
+
+\subsection{KITTI fine-tuning (E0)}
+\begin{table}[!t]
+\renewcommand{\arraystretch}{1.2}
+\caption{Full fine-tuning on KITTI (errors in \%).}
+\label{tab:e0}
+\centering
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+ & KITTI-2015 test D1-all & KITTI-2015 test EPE (px) & Middlebury BP-2 & Middlebury EPE (px)\\ \hline
+Zero-shot (A test / B test) & 2.8561 / 2.8307 & 0.8545 / 0.8583 & 1.0987 & 0.3634\\ \hline
+E0, Protocol A (best step 350) & \textbf{1.8623} ($-35\,\%$) & 0.7343 & 2.4225 ($+120\,\%$) & 0.6345\\ \hline
+E0, Protocol B & \textbf{1.7005} ($-40\,\%$) & 0.7319 & 2.4036 ($+119\,\%$) & 0.6514\\ \hline
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:e0}: fine-tuning reduces the KITTI error by 35--40\,\% under both protocols, while the Middlebury error more
+than doubles. Protocols A and B use different test sets (160 vs.\ 200 images) and are therefore treated as comparable.
+
+\subsection{Keeping generality: E1, E2, E3a, E3b}
+\begin{table}[!t]
+\renewcommand{\arraystretch}{1.2}
+\caption{All Protocol~A models (KITTI-2015 test, 160 images; Middlebury trainingH, 15 scenes; errors in \%).}
+\label{tab:main}
+\centering
+\begin{tabular}{|l|c|c|c|c|c|c|c|}
+\hline
+Model & Trainable params & Best / stop step & KITTI D1-all & KITTI D1-noc & KITTI EPE & MB BP-2 & MB EPE\\ \hline
+Zero-shot & 0 & -- & 2.8561 & 2.7549 & 0.8545 & \textbf{1.0987} & \textbf{0.3634}\\ \hline
+E0 full & 39.2\,M & 350 / 500 & 1.8623 & 1.7146 & 0.7343 & 2.4225 & 0.6345\\ \hline
+E1 BN locked & 39.2\,M & 1000 / 1150 & \textbf{1.4979} & \textbf{1.3625} & 0.7145 & 2.1074 & 0.6552\\ \hline
+E2 GRU only & 16.4\,M & 600 / 750 & 1.6191 & 1.4813 & 0.7234 & 2.2676 & 0.7359\\ \hline
+E3a LoRA all & 1.86\,M & 350 / 500 & 1.5747 & 1.4515 & \textbf{0.7142} & 2.1765 & 0.6674\\ \hline
+E3b LoRA GRU & 0.67\,M & 950 / 1100 & 1.5752 & 1.4428 & 0.7180 & 2.3446 & 0.7260\\ \hline
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:main} and Fig.~\ref{fig:tradeoff} show the trade-off. All four lighter methods improve KITTI by 43--48\,\%
+relative to zero-shot, slightly more than E0, but every one of them still has 1.9--2.1$\times$ the zero-shot Middlebury
+error. Paired bootstrap 95\,\% intervals of the Middlebury BP-2 ratio (fine-tuned / zero-shot) are far above 1 for all runs
+(E1 [1.61, 2.33], E2 [1.74, 2.38], E3a [1.69, 2.38], E3b [1.85, 2.48]). Fig.~\ref{fig:scenes} breaks the Middlebury error
+down per scene.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{tradeoff}
+\caption{KITTI error vs.\ Middlebury error for every model. (a) Including the classical methods (log scale);
+(b) zoom on the learned models. Grey: classical, blue: zero-shot, orange: fine-tuned.}
+\label{fig:tradeoff}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{per_scene}
+\caption{Middlebury BP-2 per scene, zero-shot vs.\ E1; labels give the ratio E1 / zero-shot.}
+\label{fig:scenes}
+\end{figure}
+
+{\color{red}
+\subsection{Samples given during the viva}\label{sec:viva}
+Four stereo pairs were given to us during the viva (Fig.~\ref{fig:viva}): test1, an indoor office scene
+($1280{\times}720$); test2, a calibration checkerboard on a tyre in front of a black background ($2048{\times}2592$);
+test3, a motorcycle ($2964{\times}2000$); and test4, a driving scene ($881{\times}400$). There is no ground-truth
+disparity, so Fig.~\ref{fig:viva} compares the zero-shot model with E1. On textured surfaces the two models agree closely
+(median difference 0.05\,px on test1, 0.18\,px on the test2 object, 0.16\,px on test3, 0.17\,px on the test4 road).
+They differ where nothing can be matched, the black background of test2 (up to $\approx$100\,px) and the sky of test4
+(64\,\% of pixels differ by more than 2\,px), and on thin structures of test3 (spokes, handlebars): there each network's
+prior decides.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{viva_test1_comparison}\\[2pt]
+\includegraphics[width=0.62\textwidth]{viva_test2_comparison}\\[2pt]
+\includegraphics[width=0.95\textwidth]{viva_test3_comparison}\\[2pt]
+\includegraphics[width=0.95\textwidth]{viva_test4_comparison}
+\caption{\color{red}The four samples given during the viva (top to bottom: test1--test4). Panels: left image, zero-shot
+disparity, E1 disparity (shared colour scale, high = near) and their absolute difference in pixels. test2 is shown here
+after our first, uncalibrated rectification at half resolution (relative disparity only); its metric result is in
+Fig.~\ref{fig:viva_metric}.}
+\label{fig:viva}
+\end{figure}
+
+\emph{Metric depth (review feedback).} For test1 and test2 the evaluators also gave the focal length $f$, the baseline $B$
+and the measured depth $Z$ of the main object; our first estimates did not match these depths. Table~\ref{tab:viva}
+shows the result after the corrections described in the implementation section.
+\begin{itemize}
+\item \emph{test1:} the right view is synthetic: on the box it equals the left image shifted by exactly 144\,px (mean
+absolute difference 0.00 at 144\,px vs.\ 1.5 at 143 or 145\,px; rows 0.00\,px apart). The zero-shot model gives
+143.99\,px (median error 0.02\,px on 29 SIFT points), i.e.\ $Z=1389$\,mm. The given values imply
+$fB/Z=200$\,px, a shift that is not present in the image pair.
+\item \emph{test2:} the raw pair is not row-aligned (median $\Delta y=20.4$\,px). Our first run rectified it with
+\texttt{rectify\_pair.py}, which rotates both views with an estimated focal length and shifts the right image by an
+unknown amount; the disparity was therefore only relative and gave $\approx$2995\,mm. With the metric-preserving
+preparation (rows aligned to a median of 0.14\,px, known shift $K=441$\,px, full resolution) the model gives 622.7\,px on
+the 42 chessboard corners, against 622.8\,px measured directly from the corners (median error 0.11\,px), i.e.\
+$Z=739$\,mm (Fig.~\ref{fig:viva_metric}).
+\end{itemize}
+In both cases the network matches the image shift to about 0.1\,px, so the remaining difference to the given depths
+(1389 vs.\ 1000\,mm, 739 vs.\ 600\,mm) lies in the given calibration and not in the matching. A likely cause is a
+principal-point offset between the two cameras, $Z=fB/(d+d_{\mathrm{offs}})$, which would reproduce the given depths
+with $d_{\mathrm{offs}}=56$\,px (test1) and 144\,px (test2); the full calibration ($K_l$, $K_r$, $R$, $T$) is needed to
+confirm this. Units: $B$ and $Z$ as given (millimetres assumed).
+
+\begin{table}[!t]
+\renewcommand{\arraystretch}{1.2}
+\color{red}
+\caption{\color{red}Metric depth on the viva samples (zero-shot model, full resolution, Kaggle T4). Disparities in pixels.}
+\label{tab:viva}
+\centering
+\begin{tabular}{|l|c|c|}
+\hline
+ & test1 (office box) & test2 (checkerboard)\\ \hline
+Given $f$ (px), $B$, measured $Z$ & 2000, 100, 1000 & 2300, 200, 600\\ \hline
+Disparity implied by the given values, $fB/Z$ & 200.0 & 766.7\\ \hline
+Disparity measured in the images (reference points) & 144.0 (29 SIFT points) & 622.8 (42 chessboard corners)\\ \hline
+Disparity predicted by the model & \textbf{143.99} & \textbf{622.68}\\ \hline
+Median $|$model $-$ reference$|$ & 0.02 & 0.11\\ \hline
+Depth from the model, $fB/\hat d$ & 1389 & 739 (first run: $\approx$2995)\\ \hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{viva_test2_metric_depth}
+\caption{\color{red}test2 after the metric-preserving preparation: left image, disparity (px, red = near) and depth (mm;
+black = dark or textureless pixels). White crosses: the 42 chessboard corners used as reference.}
+\label{fig:viva_metric}
+\end{figure}
+}
+
+\subsection{Observation}
+\begin{enumerate}
+\item \textbf{The zero-shot results reproduce.} Middlebury BP-2 1.0987\,\% vs.\ 1.1\,\% and KITTI-2015 D1 2.83--2.86\,\%
+      vs.\ 2.8\,\%. The value is stable: the KITTI fine-tuning notebook obtained exactly the same zero-shot number again. The paper does not state whether its
+      aggregate is pixel-weighted (1.10\,\%) or a mean over scenes (1.15\,\%), so we claim agreement within $\approx0.05$
+      points.
+\item \textbf{Evaluation details matter as much as the model.} An early evaluation that did not apply the non-occluded mask
+      and additionally halved the input resolution gave $\approx6\,\%$ BP-2. Resolution alone changes Adirondack from
+      0.28\,\% (full resolution) to 1.34\,\% (half input scale, needed on a 4\,GB GPU).
+\item \textbf{Fine-tuning helps the target domain mostly by removing large errors:} KITTI D1 drops by 35--48\,\% while EPE
+      drops by only $\approx14\,\%$.
+\item \textbf{Zero-shot generalization is lost whatever we train.} Locking BatchNorm, training only the refinement stage, or
+      training 0.67\,M LoRA parameters all keep $\approx2\times$ the zero-shot Middlebury error; every run is worse than
+      zero-shot on 14--15 of the 15 scenes. Restricting training to the GRU (E2, E3b) gives the \emph{worst} Middlebury
+      error: refinement alone is enough to absorb KITTI-specific behaviour.
+\item \textbf{The damage appears early and on thin structures.} E0 had its best checkpoint at step 350 and already doubled the error.
+      The largest increases (Fig.~\ref{fig:scenes}) are on ArtL, Piano, PianoL and Shelves ($\times2.9$--$3.5$; thin rods,
+      legs and fine edges), while large textured scenes (Vintage, Teddy, Playroom) barely change. Hypothesis (not verified):
+      KITTI's sparse LiDAR ground truth rarely covers thin structures, so fine-tuning learns to smooth them.
+\item \textbf{Parameter-efficient adaptation almost matches full fine-tuning.} LoRA on all layers (E3a) trains 4.7\,\% of
+      the parameters and reaches 1.57\,\% KITTI D1 vs.\ 1.50\,\% for E1 and 1.86\,\% for E0; LoRA on the GRU only (1.7\,\%
+      of the parameters) reaches 1.58\,\%. The adapters are 7.6\,MB and 2.7\,MB instead of a 1.5\,GB checkpoint.
+\item \textbf{Rankings among close methods are fragile.} We ran the E1--E3b notebook twice with the same seed; GPU
+      non-determinism changed 91--99\,\% of the per-image results. For E1 a 0.0006-point difference at one validation step
+      changed early stopping (best step 1000 vs.\ 400) and the KITTI D1 from 1.50\,\% to 1.54\,\%; in the second run E1 is no
+      longer significantly better than the LoRA runs. Differences below $\approx0.05$ points should not be interpreted.
+      The two-fold Middlebury degradation is reproduced in both runs.
+\item \textbf{Classical stereo is an order of magnitude worse.} Even the worst fine-tuned model is $\approx10\times$ better
+      than SGBM on both datasets. With fixed, untuned settings SGBM leaves 17--46\,\% of pixels unmatched; tuning on the
+      validation set would improve it but cannot close this gap.
+\item \textbf{Practical issues.} The Hugging Face mirror of the checkpoint differs from the official file in 12 BatchNorm
+      buffers of the context network; GTX-16xx GPUs produce NaNs in FP16 (FP32 fallback); hand-held phone pairs were
+      9--10\,px off in the vertical direction and needed rectification, and the monocular prior makes even unrectified
+      results look plausible, so a good-looking map is no proof of correct geometry.
+\item \upd{\textbf{Metric depth needs metric preprocessing and correct calibration.} On the viva samples the network
+      matched exactly measurable shifts to 0.02--0.11\,px; the large depth errors came from our preprocessing (an
+      uncalibrated rectification that shifts the images by an unknown amount) and from the given calibration, not from
+      the model. Disparities larger than the 416\,px search range can be handled by a known horizontal shift.}
+\end{enumerate}
+
+% =====================================================================================================================
+\section{Conclusion}\label{sec:conclusion}
+We reproduced FoundationStereo's zero-shot accuracy (Middlebury BP-2 1.10\,\%, KITTI-2015 D1 2.86\,\%) and showed that it
+is an order of magnitude more accurate than classical BM/SGBM stereo on the same data. Fine-tuning on KITTI improves the
+target domain by 35--48\,\% but roughly doubles the error on Middlebury; BatchNorm locking, refinement-only training and LoRA
+do not prevent this loss of zero-shot generalization, which appears within a few hundred steps and concentrates on thin
+structures. LoRA, however, reduces the number of trainable parameters by 95\,\% (1.86\,M of 39.2\,M) with almost no loss
+in KITTI accuracy (1.57\,\% vs.\ 1.50\,\% D1), which makes it the practical choice for target-domain adaptation.
+\upd{On the samples given during the viva, the zero-shot model matched the measurable image shifts to about 0.1\,px; after
+replacing our uncalibrated rectification with a metric-preserving preparation, the checkerboard depth estimate changed
+from $\approx$2995\,mm to 739\,mm, and the remaining difference to the given depths points to the given calibration.}
+
+\emph{Limitations and future work:} one training seed per configuration; early stopping on 40 validation images is noisy;
+the same test sets were used for all comparisons; KITTI was scored on its public training images, not the leaderboard.
+Promising next steps are more seeds, a fixed training budget, weight averaging between the zero-shot and the fine-tuned
+model, rehearsal with synthetic data during fine-tuning, error maps on thin structures, and ETH3D as a second retention set.
+
+Code, notebooks, results and documentation: \GITHUB. AI tools used: \emph{Claude Code} (Anthropic,
+\url{https://claude.com/claude-code}) for code, analysis, slide and documentation support, and \emph{Claude}
+(Anthropic, \url{https://claude.ai}) for the presentation slides~\cite{claude}.
+
+% =====================================================================================================================
+\begin{thebibliography}{99}
+
+\bibitem{fs}
+B.~Wen, M.~Trepte, J.~Aribido, J.~Kautz, O.~Gallo, and S.~Birchfield, ``FoundationStereo: Zero-shot stereo matching,''
+in \emph{Proc. IEEE/CVF Conf. Computer Vision and Pattern Recognition (CVPR)}, 2025. arXiv:2501.09898.
+\url{https://arxiv.org/abs/2501.09898}
+
+\bibitem{fsgit}
+NVlabs, ``FoundationStereo,'' official code and model weights, GitHub repository.
+\url{https://github.com/NVlabs/FoundationStereo}
+
+\bibitem{ourgit}
+A.~Shukla and A.~Singh, ``\upd{StereoDepthEstimation}: reproduction, KITTI fine-tuning and parameter-efficient adaptation
+of FoundationStereo,'' GitHub repository, 2026. \upd{\url{https://github.com/Murfing/StereoDepthEstimation}}
+
+\bibitem{kaggle}
+\upd{Kaggle Notebooks (GPU runtime used for the viva samples). \url{https://www.kaggle.com/code}}
+
+\bibitem{dav2}
+L.~Yang, B.~Kang, Z.~Huang, Z.~Zhao, X.~Xu, J.~Feng, and H.~Zhao, ``Depth Anything V2,'' in \emph{Advances in Neural
+Information Processing Systems (NeurIPS)}, 2024. arXiv:2406.09414.
+
+\bibitem{dinov2}
+M.~Oquab \emph{et al.}, ``DINOv2: Learning robust visual features without supervision,'' \emph{Trans. Machine Learning
+Research}, 2024. arXiv:2304.07193.
+
+\bibitem{edgenext}
+M.~Maaz \emph{et al.}, ``EdgeNeXt: Efficiently amalgamated CNN-transformer architecture for mobile vision applications,''
+in \emph{Proc. ECCV Workshops}, 2022.
+
+\bibitem{gwcnet}
+X.~Guo, K.~Yang, W.~Yang, X.~Wang, and H.~Li, ``Group-wise correlation stereo network,'' in \emph{Proc. CVPR}, 2019.
+
+\bibitem{gcnet}
+A.~Kendall \emph{et al.}, ``End-to-end learning of geometry and context for deep stereo regression,'' in \emph{Proc.
+ICCV}, 2017.
+
+\bibitem{raftstereo}
+L.~Lipson, Z.~Teed, and J.~Deng, ``RAFT-Stereo: Multilevel recurrent field transforms for stereo matching,'' in
+\emph{Proc. Int. Conf. 3D Vision (3DV)}, 2021.
+
+\bibitem{igev}
+G.~Xu, X.~Wang, X.~Ding, and X.~Yang, ``Iterative geometry encoding volume for stereo matching,'' in \emph{Proc. CVPR},
+2023.
+
+\bibitem{lora}
+E.~J.~Hu \emph{et al.}, ``LoRA: Low-rank adaptation of large language models,'' in \emph{Proc. Int. Conf. Learning
+Representations (ICLR)}, 2022. arXiv:2106.09685.
+
+\bibitem{bn}
+S.~Ioffe and C.~Szegedy, ``Batch normalization: Accelerating deep network training by reducing internal covariate
+shift,'' in \emph{Proc. ICML}, 2015.
+
+\bibitem{sgm}
+H.~Hirschm\"uller, ``Stereo processing by semiglobal matching and mutual information,'' \emph{IEEE Trans. Pattern Analysis
+and Machine Intelligence}, vol.~30, no.~2, pp.~328--341, 2008.
+
+\bibitem{bt}
+S.~Birchfield and C.~Tomasi, ``A pixel dissimilarity measure that is insensitive to image sampling,'' \emph{IEEE Trans.
+Pattern Analysis and Machine Intelligence}, vol.~20, no.~4, pp.~401--406, 1998.
+
+\bibitem{opencv}
+G.~Bradski, ``The OpenCV library,'' \emph{Dr. Dobb's Journal of Software Tools}, 2000. \url{https://opencv.org}
+
+\bibitem{middlebury}
+D.~Scharstein \emph{et al.}, ``High-resolution stereo datasets with subpixel-accurate ground truth,'' in \emph{Proc.
+German Conf. Pattern Recognition (GCPR)}, 2014.
+
+\bibitem{kitti2012}
+A.~Geiger, P.~Lenz, and R.~Urtasun, ``Are we ready for autonomous driving? The KITTI vision benchmark suite,'' in
+\emph{Proc. CVPR}, 2012.
+
+\bibitem{kitti2015}
+M.~Menze and A.~Geiger, ``Object scene flow for autonomous vehicles,'' in \emph{Proc. CVPR}, 2015.
+
+\bibitem{mbdata}
+Middlebury Stereo Evaluation v3, half-resolution data and ground truth (downloaded):
+\url{https://vision.middlebury.edu/stereo/submit3/zip/MiddEval3-data-H.zip},
+\url{https://vision.middlebury.edu/stereo/submit3/zip/MiddEval3-GT0-H.zip}; benchmark page
+\url{https://vision.middlebury.edu/stereo/submit3/}
+
+\bibitem{kittidata}
+KITTI Stereo 2015 and 2012 training data (downloaded):
+\url{https://s3.eu-central-1.amazonaws.com/avg-kitti/data_scene_flow.zip},
+\url{https://s3.eu-central-1.amazonaws.com/avg-kitti/data_stereo_flow.zip}; benchmark pages
+\url{https://www.cvlibs.net/datasets/kitti/eval_scene_flow.php?benchmark=stereo},
+\url{https://www.cvlibs.net/datasets/kitti/eval_stereo_flow.php?benchmark=stereo}
+
+\bibitem{hfmirror}
+FoundationStereo checkpoint \texttt{23-51-11} (mirror of the official release used on Colab):
+\url{https://huggingface.co/datasets/steve-redefine/FoundationStereoWeights}
+
+\bibitem{colab}
+Google Colaboratory. \url{https://colab.research.google.com}
+
+\bibitem{claude}
+Anthropic, ``Claude Code'' (AI coding assistant) \url{https://claude.com/claude-code}, and ``Claude''
+\url{https://claude.ai}.
+
+\end{thebibliography}
+
+\end{document}

@@ -382,3 +382,50 @@ adapters are identical to `inference/models/archive_run1/`). Entries below may s
 - 2026-11-18: removed `FoundationStereo/.git` (upstream NVlabs/FoundationStereo @ 6e88068) and the unrelated Splashtop
   installer. The only local code change vs upstream (`depth_anything/dpt.py`: load DINOv2 from the bundled `dinov2/`
   folder first, fall back to torch.hub online) is saved in `FoundationStereo/LOCAL_CHANGES_vs_upstream_6e88068.patch`.
+
+## 2026-11-27 — Why test1 / test2 metric depth is off (zero-shot), diagnosis only, no new runs
+Metadata added: test1 F=2000, B=100, realdepth=1000 -> expected d = F*B/Z = 200 px; test2 F=2300, B=200, realdepth=600
+-> expected d = 767 px (full res). Checked with SIFT + RANSAC on the raw pairs (no GPU).
+- **test1: the model is already exact; the target disagrees with the image pair.** Right view = left shifted by exactly
+  144 px on the box (mean |R - L shifted 144| = 0.00 vs 1.5 at 143/145; dy = 0.00 everywhere) -> right view is synthetic.
+  Zero-shot dense disparity vs 502 SIFT matches: median error 0.0 px. Box d = 144 -> Z = 1389, not 1000. No stereo model
+  can output 200 px here. Either F*B in the metadata isn't what generated the view, or a doffs of 56 px is implied
+  (Z = F*B/(d+doffs)). (high confidence)
+- **test2: the failure is our preprocessing, not the network.** Raw pair is not rectified: dy ≈ 19.4 + 0.0017*y − 0.0005*x
+  px (all 149 inliers |dy| > 2). We ran `rectify_pair.py`, which re-estimates focal, rotates, crops to 1535x2550 and
+  shifts the right image so min disparity ≈ 6 px -> output is RELATIVE disparity with an unknown ~−480 px offset, so
+  F*B/d is meaningless (gave ~3000 mm). Raw SIFT disparities: checkerboard ≈ 623 px (Z ≈ 738 mm), tyre ≈ 516 px.
+  Raw disparities (480-630 px) exceed FoundationStereo's 416 px search range at full res. (high confidence)
+- Even perfect matching gives ~740 mm on the checkerboard, not 600 -> the test2 metadata is also ~20 % inconsistent
+  unless there's a doffs ≈ 144 px or a different F/B. (medium: few checkerboard matches, n=35, repetitive pattern)
+- Plan for test2 (zero-shot): vertical-only correction (warp right by fitted dy(x,y), x untouched), then a KNOWN
+  horizontal pre-shift K (~450 px) so residual d ≈ 30-180 px, infer, add K back; evaluate median depth on a checkerboard
+  mask only (77 % of pixels are black background with nothing to match).
+
+## 2026-11-27 — Metric depth on test1/test2, zero-shot, Kaggle T4 (full resolution, fp16, 32 iters)
+Notebook: `inference/kaggle/make_metric_notebook.py` -> `inference/kaggle/metric_depth/` (pushed as private kernel
+murf08/foundationstereo-metric-depth-test1-test2, v2; v1 crashed on a json float32 bug after test1).
+Outputs: `outputs/metric_depth/outputs_metric/` (results.json, summary.csv, *_depth.png, *_zero_shot_disp.npy).
+test2 prep (in notebook): rows-only alignment (plane fit, 2 outlier-rejection rounds), median dy 20.4 -> -0.14 px
+(|dy| p90 2.79); shift K = 441 px; rows 679:1938; ran at scale 1.0 (1607x1259), 11.6 s.
+
+| pair | reference points | n | d expected by metadata | d in images | d model | median abs err | depth model | depth metadata |
+|---|---|---|---|---|---|---|---|---|
+| test1 | SIFT matches on box | 29 | 200.0 | 144.0 | 143.99 | 0.02 px | 1389 mm | 1000 mm |
+| test2 | chessboard corners 6x7 | 42 | 766.7 | 622.8 | 622.68 | 0.11 px | 739 mm | 600 mm |
+
+- test2 before this fix (rectify_pair.py, relative disparity): ~2995 mm -> now 739 mm. The model matches the exact
+  chessboard-corner disparity to 0.1 px, so the network is not the error source. (high confidence)
+- Remaining gap to the metadata (739 vs 600 mm, 1389 vs 1000 mm) is in the metadata or a missing principal-point
+  offset (doffs: test1 needs 56 px, test2 needs 144 px for Z=F*B/(d+doffs) to hit the stated depth), not in matching.
+  Need the full calibration (K_left, K_right, R, T / P1, P2) to settle it. Caveat: corner disparity assumes the
+  rows-only plane fit is correct; residual |dy| p90 2.8 px means a small rotation is left uncorrected.
+
+## 2026-12-02 — Post-review submission update
+- Deck (https://claude.ai/artifact/UdwYKGCB7M4eTgKcfEHDFC): new slides 34 (metric-depth table) and 35 (test2 fix, depth
+  figure); updated 1 (cover lists changed slides), 18, 22; findings renumbered 36. 37 slides.
+- Report: new red subsection "Samples given during the viva" (all 4 samples figure, metric table, test2 depth figure),
+  Kaggle implementation subsubsection, objective 5, observation 10, abstract/conclusion sentences, repo link ->
+  github.com/Murfing/StereoDepthEstimation. `\TPAID` still a placeholder.
+- README rewritten as step-by-step with dataset links; repo pushed to Murfing/StereoDepthEstimation.
+- Local leftovers not pushed (gitignored): inference/test_images/test2_metric*/ (from the aborted local run on 2026-11-27).

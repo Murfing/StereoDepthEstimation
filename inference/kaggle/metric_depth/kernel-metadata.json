@@ -1,0 +1,24 @@
+{
+  "id": "murf08/foundationstereo-metric-depth-test1-test2",
+  "title": "FoundationStereo Metric Depth Test1 Test2",
+  "code_file": "foundationstereo_kaggle_metric_depth.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "keywords": [
+    "gpu"
+  ],
+  "dataset_sources": [
+    "murf08/foundationstereo-test-pairs"
+  ],
+  "kernel_sources": [],
+  "competition_sources": [],
+  "model_sources": [
+    "murf08/foundationstereo-zero-shot/PyTorch/default/1"
+  ],
+  "docker_image": "gcr.io/kaggle-private-byod/python@sha256:fc720c15545eb096a510e1f085b17fc118387a007599424d953a4f327b71cacf",
+  "machine_shape": "NvidiaTeslaT4"
+}

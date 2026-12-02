@@ -35,3 +35,11 @@ __pycache__/
 Thumbs.db
 *.zip.part
 !inference/test_images/middlebury_Adirondack/gt.pfm
+
+# Overleaf upload bundle (rebuilt from report/)
+report/*.zip
+
+# local leftovers from an aborted local run (2026-11-27), not part of the project
+inference/test_images/test2_metric/
+inference/test_images/test2_metric_crop/
+outputs/**/*.zip

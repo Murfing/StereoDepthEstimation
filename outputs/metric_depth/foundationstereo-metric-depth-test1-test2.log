@@ -1,0 +1,106 @@
+[{"stream_name":"stderr","time":6.863050258,"data":"/usr/local/lib/python3.13/dist-packages/nbformat/validator.py:434: MissingIDFieldWarning: Cell is missing an id field, this will become a hard error in future nbformat versions. You may want to use `normalize()` on your notebooks before validations (available since nbformat 5.1.4). Previous versions of nbformat are fixing this issue transparently, and will stop doing so in the future.\n"}
+,{"stream_name":"stderr","time":6.863099395,"data":"  _validate(nbdict, ref, version, version_minor, relax_add_props)\n"}
+,{"stream_name":"stderr","time":7.817202271,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":7.817231947,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":7.817239606,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":7.817243515,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stderr","time":8.450586814,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":8.450618382,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":8.450626847,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":8.450636186,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stdout","time":22.135161136,"data":"checkpoint: /kaggle/input/models/murf08/foundationstereo-zero-shot/pytorch/default/1/zero_shot_foundationstereo.pth \n"}
+,{"stream_name":"stdout","time":22.13519509,"data":"cfg: /kaggle/input/models/murf08/foundationstereo-zero-shot/pytorch/default/1/cfg.yaml \n"}
+,{"stream_name":"stdout","time":22.1351991,"data":"code: /kaggle/input/datasets/murf08/foundationstereo-test-pairs/code/foundationstereo_source_bundle\n"}
+,{"stream_name":"stdout","time":34.786562997,"data":"device: cuda Tesla T4\n"}
+,{"stream_name":"stderr","time":35.462869477,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stderr","time":35.462961119,"data":"\n"}
+,{"stream_name":"stderr","time":35.462968986999996,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stderr","time":39.445908297,"data":"/kaggle/input/datasets/murf08/foundationstereo-test-pairs/code/foundationstereo_source_bundle/dinov2/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)\n"}
+,{"stream_name":"stderr","time":39.445941187,"data":"  warnings.warn(\"xFormers is not available (SwiGLU)\")\n"}
+,{"stream_name":"stderr","time":39.445945398,"data":"/kaggle/input/datasets/murf08/foundationstereo-test-pairs/code/foundationstereo_source_bundle/dinov2/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)\n"}
+,{"stream_name":"stderr","time":39.445949135,"data":"  warnings.warn(\"xFormers is not available (Attention)\")\n"}
+,{"stream_name":"stderr","time":39.445952457,"data":"/kaggle/input/datasets/murf08/foundationstereo-test-pairs/code/foundationstereo_source_bundle/dinov2/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)\n"}
+,{"stream_name":"stderr","time":39.445955875,"data":"  warnings.warn(\"xFormers is not available (Block)\")\n"}
+,{"stream_name":"stderr","time":39.445959042,"data":"using MLP layer as FFN\n"}
+,{"stream_name":"stderr","time":39.445962034,"data":"\n"}
+,{"stream_name":"stderr","time":39.445979489,"data":"/kaggle/input/datasets/murf08/foundationstereo-test-pairs/code/foundationstereo_source_bundle/dinov2/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)\n"}
+,{"stream_name":"stderr","time":39.445983208,"data":"  warnings.warn(\"xFormers is not available (SwiGLU)\")\n"}
+,{"stream_name":"stderr","time":39.445986427,"data":"/kaggle/input/datasets/murf08/foundationstereo-test-pairs/code/foundationstereo_source_bundle/dinov2/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)\n"}
+,{"stream_name":"stderr","time":39.44599038,"data":"  warnings.warn(\"xFormers is not available (Attention)\")\n"}
+,{"stream_name":"stderr","time":39.445993646,"data":"/kaggle/input/datasets/murf08/foundationstereo-test-pairs/code/foundationstereo_source_bundle/dinov2/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)\n"}
+,{"stream_name":"stderr","time":39.445996954,"data":"  warnings.warn(\"xFormers is not available (Block)\")\n"}
+,{"stream_name":"stderr","time":39.446000127,"data":"using MLP layer as FFN\n"}
+,{"stream_name":"stdout","time":59.633307872,"data":"model loaded in 25s\n"}
+,{"stream_name":"stderr","time":62.01457318,"data":"/kaggle/input/datasets/murf08/foundationstereo-test-pairs/code/foundationstereo_source_bundle/core/foundation_stereo.py:206: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.\n"}
+,{"stream_name":"stderr","time":62.014607436,"data":"  with autocast(enabled=self.args.mixed_precision):\n"}
+,{"stream_name":"stderr","time":62.014614038,"data":"\n"}
+,{"stream_name":"stderr","time":62.014618675,"data":"/kaggle/input/datasets/murf08/foundationstereo-test-pairs/code/foundationstereo_source_bundle/core/foundation_stereo.py:206: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.\n"}
+,{"stream_name":"stderr","time":62.014624115,"data":"  with autocast(enabled=self.args.mixed_precision):\n"}
+,{"stream_name":"stderr","time":68.879222805,"data":"/kaggle/input/datasets/murf08/foundationstereo-test-pairs/code/foundationstereo_source_bundle/core/submodule.py:390: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.\n"}
+,{"stream_name":"stderr","time":68.879260308,"data":"  with torch.cuda.amp.autocast(enabled=False):\n"}
+,{"stream_name":"stderr","time":68.87926644,"data":"\n"}
+,{"stream_name":"stderr","time":68.879271506,"data":"/kaggle/input/datasets/murf08/foundationstereo-test-pairs/code/foundationstereo_source_bundle/core/submodule.py:390: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.\n"}
+,{"stream_name":"stderr","time":68.879277305,"data":"  with torch.cuda.amp.autocast(enabled=False):\n"}
+,{"stream_name":"stderr","time":70.228381577,"data":"/kaggle/input/datasets/murf08/foundationstereo-test-pairs/code/foundationstereo_source_bundle/core/geometry.py:73: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.\n"}
+,{"stream_name":"stderr","time":70.22842086,"data":"  with torch.cuda.amp.autocast(enabled=False):\n"}
+,{"stream_name":"stderr","time":70.228426427,"data":"/kaggle/input/datasets/murf08/foundationstereo-test-pairs/code/foundationstereo_source_bundle/core/foundation_stereo.py:245: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.\n"}
+,{"stream_name":"stderr","time":70.228447481,"data":"  with autocast(enabled=self.args.mixed_precision):\n"}
+,{"stream_name":"stderr","time":70.228467893,"data":"\n"}
+,{"stream_name":"stderr","time":70.228472399,"data":"/kaggle/input/datasets/murf08/foundationstereo-test-pairs/code/foundationstereo_source_bundle/core/geometry.py:73: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.\n"}
+,{"stream_name":"stderr","time":70.228477115,"data":"  with torch.cuda.amp.autocast(enabled=False):\n"}
+,{"stream_name":"stderr","time":70.228481143,"data":"/kaggle/input/datasets/murf08/foundationstereo-test-pairs/code/foundationstereo_source_bundle/core/foundation_stereo.py:245: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.\n"}
+,{"stream_name":"stderr","time":70.228485876,"data":"  with autocast(enabled=self.args.mixed_precision):\n"}
+,{"stream_name":"stderr","time":73.275503075,"data":"/kaggle/input/datasets/murf08/foundationstereo-test-pairs/code/foundationstereo_source_bundle/core/foundation_stereo.py:191: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.\n"}
+,{"stream_name":"stderr","time":73.275558272,"data":"  with autocast(enabled=self.args.mixed_precision):\n"}
+,{"stream_name":"stderr","time":73.275564862,"data":"\n"}
+,{"stream_name":"stderr","time":73.275568784,"data":"/kaggle/input/datasets/murf08/foundationstereo-test-pairs/code/foundationstereo_source_bundle/core/foundation_stereo.py:191: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.\n"}
+,{"stream_name":"stderr","time":73.275572932,"data":"  with autocast(enabled=self.args.mixed_precision):\n"}
+,{"stream_name":"stdout","time":73.717267871,"data":"test1 {\n"}
+,{"stream_name":"stdout","time":73.717298168,"data":" \"ref_points\": \"SIFT matches, centre (box)\",\n"}
+,{"stream_name":"stdout","time":73.717303715,"data":" \"n\": 29,\n"}
+,{"stream_name":"stdout","time":73.717307763,"data":" \"scale\": 1.0,\n"}
+,{"stream_name":"stdout","time":73.717311345,"data":" \"seconds\": 11.5,\n"}
+,{"stream_name":"stdout","time":73.717314779,"data":" \"disp_reference\": 144.0,\n"}
+,{"stream_name":"stdout","time":73.717318275,"data":" \"disp_model\": 143.99110412597656,\n"}
+,{"stream_name":"stdout","time":73.717321702,"data":" \"disp_expected_from_metadata\": 200.0,\n"}
+,{"stream_name":"stdout","time":73.717325075,"data":" \"point_error_px\": 0.02203369140625,\n"}
+,{"stream_name":"stdout","time":73.717328427,"data":" \"depth_model_mm\": 1388.9747314453125,\n"}
+,{"stream_name":"stdout","time":73.717332528,"data":" \"depth_metadata_mm\": 1000\n"}
+,{"stream_name":"stdout","time":73.71734951,"data":"}\n"}
+,{"stream_name":"stdout","time":76.876172609,"data":"test2: rows off by median 20.4 px before, -0.14 px after (|dy| p90 2.79); shift K = 441; rows 679:1938\n"}
+,{"stream_name":"stdout","time":94.70005125,"data":"test2 {\n"}
+,{"stream_name":"stdout","time":94.700088023,"data":" \"ref_points\": \"chessboard corners (6, 7)\",\n"}
+,{"stream_name":"stdout","time":94.700094985,"data":" \"n\": 42,\n"}
+,{"stream_name":"stdout","time":94.700100073,"data":" \"shift_K\": 441,\n"}
+,{"stream_name":"stdout","time":94.700104578,"data":" \"rows\": [\n"}
+,{"stream_name":"stdout","time":94.700109851,"data":"  679,\n"}
+,{"stream_name":"stdout","time":94.700114966,"data":"  1938\n"}
+,{"stream_name":"stdout","time":94.700119308,"data":" ],\n"}
+,{"stream_name":"stdout","time":94.700123568,"data":" \"scale\": 1.0,\n"}
+,{"stream_name":"stdout","time":94.700128081,"data":" \"seconds\": 11.6,\n"}
+,{"stream_name":"stdout","time":94.700132598,"data":" \"dy_fit\": {\n"}
+,{"stream_name":"stdout","time":94.700146672,"data":"  \"a\": -0.0012089322980107877,\n"}
+,{"stream_name":"stdout","time":94.700151247,"data":"  \"b\": -0.00046578470546139797,\n"}
+,{"stream_name":"stdout","time":94.700155676,"data":"  \"c\": 22.691836229780936\n"}
+,{"stream_name":"stdout","time":94.700160101,"data":" },\n"}
+,{"stream_name":"stdout","time":94.700164106,"data":" \"disp_reference\": 622.7898559570312,\n"}
+,{"stream_name":"stdout","time":94.700168155,"data":" \"disp_model\": 622.6759033203125,\n"}
+,{"stream_name":"stdout","time":94.700172467,"data":" \"disp_expected_from_metadata\": 766.6666666666666,\n"}
+,{"stream_name":"stdout","time":94.700176691,"data":" \"point_error_px\": 0.1051025390625,\n"}
+,{"stream_name":"stdout","time":94.700180298,"data":" \"depth_model_mm\": 738.7470713851762,\n"}
+,{"stream_name":"stdout","time":94.700183966,"data":" \"depth_reference_mm\": 738.611901912123,\n"}
+,{"stream_name":"stdout","time":94.700187664,"data":" \"depth_metadata_mm\": 600\n"}
+,{"stream_name":"stdout","time":94.700191322,"data":"}\n"}
+,{"stream_name":"stdout","time":98.637743376,"data":"['results.json', 'summary.csv', 'test1_depth.png', 'test1_zero_shot_disp.npy', 'test2_depth.png', 'test2_zero_shot_disp.npy']\n"}
+,{"stream_name":"stderr","time":104.370407304,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":104.370433842,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":104.510231725,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":104.510274075,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":105.278260249,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to notebook\n"}
+,{"stream_name":"stderr","time":105.374633372,"data":"[NbConvertApp] Writing 1095560 bytes to __notebook__.ipynb\n"}
+,{"stream_name":"stderr","time":107.9588685,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to html\n"}
+,{"stream_name":"stderr","time":108.583412581,"data":"[NbConvertApp] Support files will be in __results___files/\n"}
+,{"stream_name":"stderr","time":108.583438717,"data":"[NbConvertApp] Making directory __results___files\n"}
+,{"stream_name":"stderr","time":108.583747211,"data":"[NbConvertApp] Making directory __results___files\n"}
+,{"stream_name":"stderr","time":108.584139165,"data":"[NbConvertApp] Writing 388970 bytes to __results__.html\n"}
+]

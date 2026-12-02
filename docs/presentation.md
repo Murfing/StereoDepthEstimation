@@ -1,8 +1,8 @@
 # FoundationStereo presentation: speaker notes
 
-Deck: https://claude.ai/artifact/UdwYKGCB7M4eTgKcfEHDFC (21 slides; Present mode shows these notes too).
+Deck: https://claude.ai/artifact/UdwYKGCB7M4eTgKcfEHDFC (24 slides; Present mode shows these notes too).
 Target length: ~18–20 minutes + questions. Presenters: Archit Shukla (CH23B072) and Akshit Singh (CH23B071) (instructor: Prof. Sukhendu Das). Suggested split: one speaker takes
-slides 1–11 (paper, reproduction, classical baseline), the other slides 12–21 (fine-tuning experiments, findings, demo).
+slides 1–11 (paper, reproduction, classical baseline), the other slides 12–24 (fine-tuning experiments, findings, demo).
 
 **Flow:** paper (problem → dataset → architecture → results) → we reproduce it → we fine-tune it on KITTI → it forgets Middlebury → we try 4 ways to
 prevent forgetting → none does → findings, demo, next steps.
@@ -111,7 +111,7 @@ removes large errors. Robust: specialization costs ~2× on Middlebury. That moti
 
 ---
 
-## Part 4: Keeping generality (slides 14–18, ~5.5 min)
+## Part 4: Keeping generality (slides 14–17, ~4.5 min)
 
 ### 14. Four methods (~1:30)
 Open with the starting point (strip at the top): E0 improved KITTI D1 2.86 → 1.86 % but Middlebury BP-2 went 1.10 → 2.42 %.
@@ -149,29 +149,47 @@ Two panels, both: x = KITTI-15 D1, y = Middlebury BP-2, bottom-left = best.
 - Perspective: the fine-tuning cost is real, but even the worst fine-tuned model is ~10× better than classical stereo.
 - E0 vs E1 is not a clean BN test (E1 also trained longer).
 
-### 18. Per-scene (~1:15)
-Sorted by how much worse E1 is than zero-shot. Biggest (×3–3.5): ArtL, PianoL, Piano, Shelves: thin rods, legs, cables,
-fine edges. Large textured scenes (Vintage, Teddy, Playroom) barely change; Playroom slightly improves.
-Hypothesis (unverified): KITTI’s sparse LiDAR labels (roads, cars) rarely cover thin structures → model learns to smooth
-them. Would need error maps / a thin-structure mask.
+## Our models on new images (slides 18–21, ~3 min)
+Kaggle notebook, both models (zero-shot, E1) on 4 test pairs. No ground truth, so we compare the models with each other.
+Each slide: left | zero-shot | E1 | absolute difference.
 
----
+### 18. test1, indoor office (~0:40)
+1280×720, rectified. Models practically identical: median difference 0.05 px, 1.5 % of pixels > 2 px, only thin lines
+along depth edges. On clean, textured pairs KITTI fine-tuning changes almost nothing.
 
-## Wrap-up (slides 19–21, ~2.5 min)
+### 19. test2, checkerboard on a tyre, black background (~0:50)
+Not rectified originally (rows ~20 px apart), we rectified it; half resolution; relative disparity. On the object (31 % of
+pixels) the models agree (median 0.18 px). On the black background (69 %) they disagree by up to ~100 px: nothing to
+match, so each network's prior decides (zero-shot: far; E1: tilted plane). Featureless regions are guesses.
 
-### 19. Findings (~1:00)
+### 20. test3, motorcycle (~0:40)
+2964×2000, half resolution. Median difference 0.16 px, 8.6 % > 2 px, concentrated on spokes, handlebars, mirror, chair
+slats: the thin structures that got worse on Middlebury after KITTI fine-tuning.
+
+### 21. test4, driving scene (~0:40)
+E1's home domain. Road and vehicles (lower 60 %): median 0.17 px, 2.2 % > 2 px. Sky and trees (upper 40 %): 64 % > 2 px;
+KITTI LiDAR labels stop at the horizon, so fine-tuning was never supervised there.
+
+## Wrap-up (slides 22–24, ~1.5 min + backup)
+
+### 22. Findings (~1:15)
 1) Zero-shot results reproduce. 2) KITTI fine-tuning works on KITTI (35–48 % lower D1). 3) It costs ~2× Middlebury error,
-whatever we train. 4) Damage shows up even in short runs (E0: 350 steps) and hits thin structures. 5) E1 best on KITTI, but gaps to LoRA ≤ 0.08 pts from one seed each → not a reliable winner.
+whatever we train. 4) Damage shows up even in short runs (E0: 350 steps) and hits thin structures.
+5) (highlighted) Far fewer trainable parameters, almost the same KITTI accuracy: LoRA (E3a) trains 1.86 M parameters
+(4.7 % of 39.2 M) and reaches KITTI D1 1.57 % vs 1.50 % for full training on the same data (E1), and beats our first full
+fine-tune E0 (1.86 %); E3b with 0.67 M (1.7 %) gives 1.58 %. Adapter = a few MB instead of a 1.5 GB checkpoint.
+Caveat: one seed per run, so the 0.07-pt gap is within run-to-run noise; LoRA used lr 1e-4.
 Not claimed: that BN locking helps, or that protocol B beats A.
 
-### 20. Phone demo (~1:00)
+### 23. Thank you (~0:20)
+"Thank you": one-line take-away on the slide: LoRA reduced trainable parameters by 95 % (1.86 M of 39.2 M) without
+losing KITTI performance (1.57 % vs 1.50 % D1 for full fine-tuning). Thank Prof. Sukhendu Das, then take questions.
+
+### 24. Phone demo: backup slide, show only if asked
 Two phone photos, moved sideways by hand. The model assumes rectified input (same row). Raw rows were ~9 px off (the
 phone turned slightly). We rectified ourselves: SIFT matches → essential matrix → OpenCV stereoRectify; rows within
 0.3 px median. Both outputs look plausible because the DepthAnything prior gives a believable shape even when matching is
 off: robust, but a nice-looking map is not proof of correct geometry. Relative depth only (no baseline, no GT).
-
-### 21. Thank you / Q&A
-Message: specializing a foundation stereo model costs generality elsewhere; in our experiments even LoRA did not avoid it.
 
 ---
 
@@ -190,3 +208,21 @@ Message: specializing a foundation stereo model costs generality elsewhere; in o
 - **What would you try next?** Weight averaging between zero-shot and fine-tuned weights; mixing a little synthetic/Middlebury-like
   data during fine-tuning (rehearsal); more seeds.
 - **Runtime?** Paper: 0.7 s for 375×1242 on an A100. Ours: 5.4 s for 960×540 on a GTX 1650 in fp32.
+
+---
+
+## Update after the review (2026-12): slides 34–35 new, slides 1, 18, 22 updated
+The deck now has 37 slides. Cover (slide 1) lists the changed slides. Slides 18 (test1) and 22 (test2) point to the metric
+results. Findings moved to slide 36, thank-you to 37.
+
+### 34. Viva samples: metric depth (~1:00)
+Feedback was that test1/test2 depths did not match the measured depth. We checked matching without the metadata:
+test1's right view is the left image shifted by exactly 144 px on the box; the model gives 143.99 px. test2: the 42
+chessboard corners shift by 622.8 px; the model gives 622.7 px. The given F, B, Z imply 200 and 767 px, which are not in
+the images, so the gap (1389 vs 1000 mm, 739 vs 600 mm) is in the calibration (e.g. principal-point offset doffs = 56 /
+144 px), not the matching. Full calibration (K, R, T) would settle it.
+
+### 35. test2 fixed (~0:50)
+Old: phone-photo rectification (estimated focal, unknown shift) → relative disparity → ≈ 2995 mm. New: move only the right
+image's rows (20.4 → 0.1 px), crop a known K = 441 px so the 480–630 px shifts fit the 416 px search range, add K back →
+739 mm, model = chessboard corners within 0.1 px.

@@ -1,0 +1,37 @@
+{
+ "test1": {
+  "ref_points": "SIFT matches, centre (box)",
+  "n": 29,
+  "scale": 1.0,
+  "seconds": 11.5,
+  "disp_reference": 144.0,
+  "disp_model": 143.99110412597656,
+  "disp_expected_from_metadata": 200.0,
+  "point_error_px": 0.02203369140625,
+  "depth_model_mm": 1388.9747314453125,
+  "depth_metadata_mm": 1000
+ },
+ "test2": {
+  "ref_points": "chessboard corners (6, 7)",
+  "n": 42,
+  "shift_K": 441,
+  "rows": [
+   679,
+   1938
+  ],
+  "scale": 1.0,
+  "seconds": 11.6,
+  "dy_fit": {
+   "a": -0.0012089322980107877,
+   "b": -0.00046578470546139797,
+   "c": 22.691836229780936
+  },
+  "disp_reference": 622.7898559570312,
+  "disp_model": 622.6759033203125,
+  "disp_expected_from_metadata": 766.6666666666666,
+  "point_error_px": 0.1051025390625,
+  "depth_model_mm": 738.7470713851762,
+  "depth_reference_mm": 738.611901912123,
+  "depth_metadata_mm": 600
+ }
+}
