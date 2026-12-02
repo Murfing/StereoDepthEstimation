@@ -19,3 +19,8 @@ for i in range(2):  # twice for references
 shutil.copy("CV_TPA_report.pdf", "/kaggle/working/CV_TPA_report.pdf")
 log = open("/kaggle/working/pdflatex.log").read()
 print("\n".join(l for l in log.splitlines() if "Warning" in l or "Overfull" in l or "Output written" in l)[:4000])
+
+# page previews (PNG) to check the layout without a PDF viewer
+sh("DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends poppler-utils > /dev/null")
+os.makedirs("/kaggle/working/pages", exist_ok=True)
+sh("pdftoppm -r 70 -png /kaggle/working/CV_TPA_report.pdf /kaggle/working/pages/page")
